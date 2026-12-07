@@ -65,23 +65,6 @@ for month in range(1, years_to_retirement * 12 + 1):
     portfolio_values.append(end_balance)
 future_portfolio_value = portfolio_values[-1]
 
-# Retirement phase: level monthly withdrawal that depletes the balance to zero
-# by the end of retirement (standard annuity payment formula).
-retirement_months = years_in_retirement * 12
-monthly_rate = monthly_factor - 1
-if retirement_months == 0:
-    monthly_withdrawal = 0.0
-elif monthly_rate == 0:
-    monthly_withdrawal = future_portfolio_value / retirement_months
-else:
-    monthly_withdrawal = (
-        future_portfolio_value * monthly_rate / (1 - (1 + monthly_rate) ** -retirement_months)
-    )
-portfolio_values_retirement = [future_portfolio_value]
-for _ in range(retirement_months):
-    next_value = portfolio_values_retirement[-1] * monthly_factor - monthly_withdrawal
-    portfolio_values_retirement.append(max(next_value, 0.0))
-
 portfolio_gap = future_portfolio_value - portfolio_value_needed
 contributions = current_portfolio_value + monthly_contribution * years_to_retirement * 12
 interest = future_portfolio_value - contributions
@@ -138,28 +121,9 @@ with chart_col2:
     st.pyplot(fig2)
     plt.close(fig2)
 
-st.subheader("Portfolio Value During Retirement")
-fig3, ax3 = plt.subplots(figsize=(8, 4))
-ax3.plot(
-    [m / 12 for m in range(len(portfolio_values_retirement))],
-    [v / 1e6 for v in portfolio_values_retirement],
-)
-ax3.set_xlabel("Years")
-ax3.set_ylabel("$mm")
-ax3.set_title("Portfolio Value During Retirement")
-st.pyplot(fig3, width=800)
-plt.close(fig3)
-
 st.subheader("Monthly Schedule Until Retirement")
-st.dataframe(
-    pd.DataFrame(schedule),
-    hide_index=True,
-    column_config={
-        "Month": st.column_config.NumberColumn("Month", format="%d"),
-        "Starting Balance": st.column_config.NumberColumn("Starting Balance", format="$%,.0f"),
-        "Contribution": st.column_config.NumberColumn("Contribution", format="$%,.0f"),
-        "Interest": st.column_config.NumberColumn("Interest", format="$%,.0f"),
-        "Ending Value": st.column_config.NumberColumn("Ending Value", format="$%,.0f"),
-    },
-)
+schedule_df = pd.DataFrame(schedule)
+for column in ["Starting Balance", "Contribution", "Interest", "Ending Value"]:
+    schedule_df[column] = schedule_df[column].map(lambda x: f"${x:,.2f}")
+st.dataframe(schedule_df, hide_index=True)
 
