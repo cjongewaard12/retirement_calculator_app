@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Retirement Calculator", layout="wide")
@@ -45,9 +46,23 @@ portfolio_value_needed = (
 )
 
 # Accumulation phase: growth each month, then this month's contribution.
+# Each row of the schedule feeds both the line chart and the table.
+schedule = []
 portfolio_values = [current_portfolio_value]
-for _ in range(years_to_retirement * 12):
-    portfolio_values.append(portfolio_values[-1] * monthly_factor + monthly_contribution)
+for month in range(1, years_to_retirement * 12 + 1):
+    start_balance = portfolio_values[-1]
+    interest_earned = start_balance * (monthly_factor - 1)
+    end_balance = start_balance + interest_earned + monthly_contribution
+    schedule.append(
+        {
+            "Month": month,
+            "Starting Balance": start_balance,
+            "Contribution": monthly_contribution,
+            "Interest": interest_earned,
+            "Ending Value": end_balance,
+        }
+    )
+    portfolio_values.append(end_balance)
 future_portfolio_value = portfolio_values[-1]
 
 # Retirement phase: level monthly withdrawal that depletes the balance to zero
@@ -89,9 +104,12 @@ col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
 st.subheader("Charts")
 chart_col1, chart_col2 = st.columns(2)
 
-if future_portfolio_value > 0:
-    with chart_col1:
-        st.markdown("**Future Portfolio Value Breakdown**")
+with chart_col1:
+    st.markdown("**Future Portfolio Value Breakdown**")
+    metric_col1, metric_col2 = st.columns(2)
+    metric_col1.metric("Total Contributions", f"${contributions:,.0f}")
+    metric_col2.metric("Total Interest", f"${max(interest, 0):,.0f}")
+    if future_portfolio_value > 0:
         fig1, ax1 = plt.subplots(figsize=(5, 4))
         ax1.pie(
             [contributions, max(interest, 0)],
@@ -108,9 +126,13 @@ if future_portfolio_value > 0:
 with chart_col2:
     st.markdown("**Portfolio Value Over Time**")
     fig2, ax2 = plt.subplots(figsize=(6, 4))
-    ax2.plot(range(len(portfolio_values)), portfolio_values, label="Portfolio Value")
-    ax2.set_xlabel("Months")
-    ax2.set_ylabel("Portfolio Value ($)")
+    ax2.plot(
+        [m / 12 for m in range(len(portfolio_values))],
+        [v / 1e6 for v in portfolio_values],
+        label="Portfolio Value",
+    )
+    ax2.set_xlabel("Years")
+    ax2.set_ylabel("$mm")
     ax2.set_title("Portfolio Value Over Time")
     ax2.legend()
     st.pyplot(fig2)
@@ -119,14 +141,25 @@ with chart_col2:
 st.subheader("Portfolio Value During Retirement")
 fig3, ax3 = plt.subplots(figsize=(8, 4))
 ax3.plot(
-    range(len(portfolio_values_retirement)),
-    portfolio_values_retirement,
-    label="Portfolio Value in Retirement",
+    [m / 12 for m in range(len(portfolio_values_retirement))],
+    [v / 1e6 for v in portfolio_values_retirement],
 )
-ax3.set_xlabel("Months")
-ax3.set_ylabel("Portfolio Value ($)")
+ax3.set_xlabel("Years")
+ax3.set_ylabel("$mm")
 ax3.set_title("Portfolio Value During Retirement")
-ax3.legend()
 st.pyplot(fig3, width=800)
 plt.close(fig3)
+
+st.subheader("Monthly Schedule Until Retirement")
+st.dataframe(
+    pd.DataFrame(schedule),
+    hide_index=True,
+    column_config={
+        "Month": st.column_config.NumberColumn("Month", format="%d"),
+        "Starting Balance": st.column_config.NumberColumn("Starting Balance", format="$%,.0f"),
+        "Contribution": st.column_config.NumberColumn("Contribution", format="$%,.0f"),
+        "Interest": st.column_config.NumberColumn("Interest", format="$%,.0f"),
+        "Ending Value": st.column_config.NumberColumn("Ending Value", format="$%,.0f"),
+    },
+)
 
