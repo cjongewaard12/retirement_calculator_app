@@ -7,24 +7,26 @@ st.title("Retirement Calculator")
 # Assumes returns compound daily, so the annual rate is effective per year.
 # Monthly steps below use the equivalent monthly factor (1 + annual) ** (1/12).
 
+def money_slider(label, max_value, step, value):
+    # st.slider cannot add thousands separators, so use select_slider with formatted labels.
+    options = list(range(0, max_value + 1, step))
+    return st.sidebar.select_slider(
+        label, options=options, value=value, format_func=lambda x: f"${x:,}"
+    )
+
+
 st.sidebar.header("Inputs")
 current_age = st.sidebar.slider("Current Age", min_value=0, max_value=65, value=30)
 retirement_age = st.sidebar.slider("Retirement Age", min_value=0, max_value=100, value=65)
-current_portfolio_value = st.sidebar.slider(
-    "Current Portfolio Value ($)", min_value=0, max_value=5_000_000, value=0, step=10_000
-)
-monthly_contribution = st.sidebar.slider(
-    "Monthly Contribution ($)", min_value=0, max_value=50_000, value=10_000, step=500
-)
+current_portfolio_value = money_slider("Current Portfolio Value", 100_000, 1_000, 2_000)
+monthly_contribution = money_slider("Monthly Contribution", 4_000, 50, 250)
 expected_annual_return = st.sidebar.slider(
     "Expected Annual Return (%)", min_value=0.0, max_value=20.0, value=8.0, step=0.1
 )
 expected_inflation_rate = st.sidebar.slider(
     "Expected Inflation Rate (%)", min_value=0.0, max_value=10.0, value=1.0, step=0.1
 )
-retirement_income_annually = st.sidebar.slider(
-    "Expected Annual Retirement Income ($)", min_value=0, max_value=500_000, value=0, step=1_000
-)
+retirement_income_annually = money_slider("Expected Annual Retirement Income", 500_000, 5_000, 0)
 retirement_withdrawal_rate = st.sidebar.slider(
     "Retirement Withdrawal Rate (%)", min_value=0.0, max_value=20.0, value=4.0, step=0.1
 )
@@ -36,7 +38,6 @@ if years_to_retirement <= 0:
     st.stop()
 
 monthly_factor = (1 + expected_annual_return / 100) ** (1 / 12)
-monthly_withdrawal = retirement_income_annually / 12
 portfolio_value_needed = (
     retirement_income_annually / (retirement_withdrawal_rate / 100)
     if retirement_withdrawal_rate > 0
@@ -49,9 +50,20 @@ for _ in range(years_to_retirement * 12):
     portfolio_values.append(portfolio_values[-1] * monthly_factor + monthly_contribution)
 future_portfolio_value = portfolio_values[-1]
 
-# Retirement phase: growth each month, then withdrawal (floored at zero).
+# Retirement phase: level monthly withdrawal that depletes the balance to zero
+# by the end of retirement (standard annuity payment formula).
+retirement_months = years_in_retirement * 12
+monthly_rate = monthly_factor - 1
+if retirement_months == 0:
+    monthly_withdrawal = 0.0
+elif monthly_rate == 0:
+    monthly_withdrawal = future_portfolio_value / retirement_months
+else:
+    monthly_withdrawal = (
+        future_portfolio_value * monthly_rate / (1 - (1 + monthly_rate) ** -retirement_months)
+    )
 portfolio_values_retirement = [future_portfolio_value]
-for _ in range(years_in_retirement * 12):
+for _ in range(retirement_months):
     next_value = portfolio_values_retirement[-1] * monthly_factor - monthly_withdrawal
     portfolio_values_retirement.append(max(next_value, 0.0))
 
@@ -76,7 +88,7 @@ col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
 
 st.subheader("Future Portfolio Value Breakdown")
 if future_portfolio_value > 0:
-    fig1, ax1 = plt.subplots()
+    fig1, ax1 = plt.subplots(figsize=(4, 3))
     ax1.pie(
         [contributions, max(interest, 0)],
         labels=["Contributions", "Interest"],
@@ -90,7 +102,7 @@ if future_portfolio_value > 0:
     plt.close(fig1)
 
 st.subheader("Portfolio Value Over Time")
-fig2, ax2 = plt.subplots()
+fig2, ax2 = plt.subplots(figsize=(6, 3.5))
 ax2.plot(range(len(portfolio_values)), portfolio_values, label="Portfolio Value")
 ax2.set_xlabel("Months")
 ax2.set_ylabel("Portfolio Value ($)")
@@ -100,7 +112,7 @@ st.pyplot(fig2)
 plt.close(fig2)
 
 st.subheader("Portfolio Value During Retirement")
-fig3, ax3 = plt.subplots()
+fig3, ax3 = plt.subplots(figsize=(6, 3.5))
 ax3.plot(
     range(len(portfolio_values_retirement)),
     portfolio_values_retirement,
