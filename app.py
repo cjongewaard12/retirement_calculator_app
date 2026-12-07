@@ -1,0 +1,114 @@
+import matplotlib.pyplot as plt
+import streamlit as st
+
+st.set_page_config(page_title="Retirement Calculator", layout="wide")
+st.title("Retirement Calculator")
+
+# Assumes returns compound daily, so the annual rate is effective per year.
+# Monthly steps below use the equivalent monthly factor (1 + annual) ** (1/12).
+
+st.sidebar.header("Inputs")
+current_age = st.sidebar.slider("Current Age", min_value=0, max_value=65, value=30)
+retirement_age = st.sidebar.slider("Retirement Age", min_value=0, max_value=100, value=65)
+current_portfolio_value = st.sidebar.slider(
+    "Current Portfolio Value ($)", min_value=0, max_value=5_000_000, value=0, step=10_000
+)
+monthly_contribution = st.sidebar.slider(
+    "Monthly Contribution ($)", min_value=0, max_value=50_000, value=10_000, step=500
+)
+expected_annual_return = st.sidebar.slider(
+    "Expected Annual Return (%)", min_value=0.0, max_value=20.0, value=8.0, step=0.1
+)
+expected_inflation_rate = st.sidebar.slider(
+    "Expected Inflation Rate (%)", min_value=0.0, max_value=10.0, value=1.0, step=0.1
+)
+retirement_income_annually = st.sidebar.slider(
+    "Expected Annual Retirement Income ($)", min_value=0, max_value=500_000, value=0, step=1_000
+)
+retirement_withdrawal_rate = st.sidebar.slider(
+    "Retirement Withdrawal Rate (%)", min_value=0.0, max_value=20.0, value=4.0, step=0.1
+)
+years_in_retirement = st.sidebar.slider("Years in Retirement", min_value=0, max_value=50, value=20)
+
+years_to_retirement = retirement_age - current_age
+if years_to_retirement <= 0:
+    st.error("Retirement age must be greater than current age.")
+    st.stop()
+
+monthly_factor = (1 + expected_annual_return / 100) ** (1 / 12)
+monthly_withdrawal = retirement_income_annually / 12
+portfolio_value_needed = (
+    retirement_income_annually / (retirement_withdrawal_rate / 100)
+    if retirement_withdrawal_rate > 0
+    else float("inf")
+)
+
+# Accumulation phase: growth each month, then this month's contribution.
+portfolio_values = [current_portfolio_value]
+for _ in range(years_to_retirement * 12):
+    portfolio_values.append(portfolio_values[-1] * monthly_factor + monthly_contribution)
+future_portfolio_value = portfolio_values[-1]
+
+# Retirement phase: growth each month, then withdrawal (floored at zero).
+portfolio_values_retirement = [future_portfolio_value]
+for _ in range(years_in_retirement * 12):
+    next_value = portfolio_values_retirement[-1] * monthly_factor - monthly_withdrawal
+    portfolio_values_retirement.append(max(next_value, 0.0))
+
+portfolio_gap = future_portfolio_value - portfolio_value_needed
+contributions = current_portfolio_value + monthly_contribution * years_to_retirement * 12
+interest = future_portfolio_value - contributions
+
+if portfolio_gap >= 0:
+    st.success(
+        f"You are on track for retirement. Portfolio surplus: ${portfolio_gap:,.0f}"
+    )
+else:
+    st.warning(
+        f"You have a portfolio gap of ${abs(portfolio_gap):,.0f}. "
+        "Consider increasing contributions or adjusting expectations."
+    )
+
+col1, col2, col3 = st.columns(3)
+col1.metric("Future Portfolio Value", f"${future_portfolio_value:,.0f}")
+col2.metric("Portfolio Value Needed", f"${portfolio_value_needed:,.0f}")
+col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
+
+st.subheader("Future Portfolio Value Breakdown")
+if future_portfolio_value > 0:
+    fig1, ax1 = plt.subplots()
+    ax1.pie(
+        [contributions, max(interest, 0)],
+        labels=["Contributions", "Interest"],
+        colors=["#ff9999", "#66b3ff"],
+        autopct="%1.1f%%",
+        startangle=90,
+        wedgeprops={"edgecolor": "black"},
+    )
+    ax1.axis("equal")
+    st.pyplot(fig1)
+    plt.close(fig1)
+
+st.subheader("Portfolio Value Over Time")
+fig2, ax2 = plt.subplots()
+ax2.plot(range(len(portfolio_values)), portfolio_values, label="Portfolio Value")
+ax2.set_xlabel("Months")
+ax2.set_ylabel("Portfolio Value ($)")
+ax2.set_title("Portfolio Value Over Time")
+ax2.legend()
+st.pyplot(fig2)
+plt.close(fig2)
+
+st.subheader("Portfolio Value During Retirement")
+fig3, ax3 = plt.subplots()
+ax3.plot(
+    range(len(portfolio_values_retirement)),
+    portfolio_values_retirement,
+    label="Portfolio Value in Retirement",
+)
+ax3.set_xlabel("Months")
+ax3.set_ylabel("Portfolio Value ($)")
+ax3.set_title("Portfolio Value During Retirement")
+ax3.legend()
+st.pyplot(fig3)
+plt.close(fig3)
