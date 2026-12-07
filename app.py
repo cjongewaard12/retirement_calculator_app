@@ -86,33 +86,38 @@ col1.metric("Future Portfolio Value", f"${future_portfolio_value:,.0f}")
 col2.metric("Portfolio Value Needed", f"${portfolio_value_needed:,.0f}")
 col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
 
-st.subheader("Future Portfolio Value Breakdown")
-if future_portfolio_value > 0:
-    fig1, ax1 = plt.subplots(figsize=(4, 3))
-    ax1.pie(
-        [contributions, max(interest, 0)],
-        labels=["Contributions", "Interest"],
-        colors=["#ff9999", "#66b3ff"],
-        autopct="%1.1f%%",
-        startangle=90,
-        wedgeprops={"edgecolor": "black"},
-    )
-    ax1.axis("equal")
-    st.pyplot(fig1, width=400)
-    plt.close(fig1)
+st.subheader("Charts")
+chart_col1, chart_col2 = st.columns(2)
 
-st.subheader("Portfolio Value Over Time")
-fig2, ax2 = plt.subplots(figsize=(6, 3.5))
-ax2.plot(range(len(portfolio_values)), portfolio_values, label="Portfolio Value")
-ax2.set_xlabel("Months")
-ax2.set_ylabel("Portfolio Value ($)")
-ax2.set_title("Portfolio Value Over Time")
-ax2.legend()
-st.pyplot(fig2, width=600)
-plt.close(fig2)
+if future_portfolio_value > 0:
+    with chart_col1:
+        st.markdown("**Future Portfolio Value Breakdown**")
+        fig1, ax1 = plt.subplots(figsize=(5, 4))
+        ax1.pie(
+            [contributions, max(interest, 0)],
+            labels=["Contributions", "Interest"],
+            colors=["#ff9999", "#66b3ff"],
+            autopct="%1.1f%%",
+            startangle=90,
+            wedgeprops={"edgecolor": "black"},
+        )
+        ax1.axis("equal")
+        st.pyplot(fig1)
+        plt.close(fig1)
+
+with chart_col2:
+    st.markdown("**Portfolio Value Over Time**")
+    fig2, ax2 = plt.subplots(figsize=(6, 4))
+    ax2.plot(range(len(portfolio_values)), portfolio_values, label="Portfolio Value")
+    ax2.set_xlabel("Months")
+    ax2.set_ylabel("Portfolio Value ($)")
+    ax2.set_title("Portfolio Value Over Time")
+    ax2.legend()
+    st.pyplot(fig2)
+    plt.close(fig2)
 
 st.subheader("Portfolio Value During Retirement")
-fig3, ax3 = plt.subplots(figsize=(6, 3.5))
+fig3, ax3 = plt.subplots(figsize=(8, 4))
 ax3.plot(
     range(len(portfolio_values_retirement)),
     portfolio_values_retirement,
@@ -122,5 +127,6 @@ ax3.set_xlabel("Months")
 ax3.set_ylabel("Portfolio Value ($)")
 ax3.set_title("Portfolio Value During Retirement")
 ax3.legend()
-st.pyplot(fig3, width=600)
+st.pyplot(fig3, width=800)
 plt.close(fig3)
+
