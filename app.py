@@ -19,7 +19,7 @@ def money_slider(label, max_value, step, value):
 st.sidebar.header("Inputs")
 current_age = st.sidebar.slider("Current Age", min_value=0, max_value=65, value=30)
 retirement_age = st.sidebar.slider("Retirement Age", min_value=0, max_value=100, value=65)
-current_portfolio_value = money_slider("Current Portfolio Value", 100_000, 1_000, 2_000)
+current_portfolio_value = money_slider("Current Portfolio Value", 500_000, 1_000, 2_000)
 monthly_contribution = money_slider("Monthly Contribution", 4_000, 50, 250)
 expected_annual_return = st.sidebar.slider(
     "Expected Annual Return (%)", min_value=0.0, max_value=20.0, value=8.0, step=0.1
