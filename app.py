@@ -5,8 +5,8 @@ import streamlit as st
 st.set_page_config(page_title="Retirement Calculator", layout="wide")
 st.title("Retirement Calculator")
 
-# Assumes returns compound daily, so the annual rate is effective per year.
-# Monthly steps below use the equivalent monthly factor (1 + annual) ** (1/12).
+# Returns compound daily: the annual rate is divided by 365 per day, and each
+# month applies 365/12 days of growth.
 
 def money_slider(label, max_value, step, value):
     # st.slider cannot add thousands separators, so use select_slider with formatted labels.
@@ -38,7 +38,7 @@ if years_to_retirement <= 0:
     st.error("Retirement age must be greater than current age.")
     st.stop()
 
-monthly_factor = (1 + expected_annual_return / 100) ** (1 / 12)
+monthly_factor = (1 + expected_annual_return / 100 / 365) ** (365 / 12)
 portfolio_value_needed = (
     retirement_income_annually / (retirement_withdrawal_rate / 100)
     if retirement_withdrawal_rate > 0
