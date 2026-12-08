@@ -5,8 +5,8 @@ import streamlit as st
 st.set_page_config(page_title="Retirement Calculator", layout="wide")
 st.title("Retirement Calculator")
 
-# Returns compound daily: the annual rate is divided by 365 per day, and each
-# month applies 365/12 days of growth.
+# Returns compound daily: the annual rate is the effective annual rate, converted to a daily
+# rate, and each month applies 365/12 days of growth.
 
 def money_slider(label, max_value, step, value):
     # st.slider cannot add thousands separators, so use select_slider with formatted labels.
@@ -39,7 +39,8 @@ if years_to_retirement <= 0:
     st.error("Retirement age must be greater than current age.")
     st.stop()
 
-monthly_factor = (1 + expected_annual_return / 100 / 365) ** (365 / 12)
+daily_return_rate = (1 + expected_annual_return / 100) ** (1 / 365) - 1
+monthly_factor = (1 + daily_return_rate) ** (365 / 12)
 # Present value of annual retirement income over the retirement years, plus the leftover
 # balance at the end of retirement, both discounted at the real retirement return.
 real_retirement_return = (1 + expected_retirement_return / 100) / (1 + expected_inflation_rate / 100) - 1
@@ -74,8 +75,10 @@ for month in range(1, years_to_retirement * 12 + 1):
     )
     portfolio_values.append(end_balance)
 future_portfolio_value = portfolio_values[-1]
+# Portfolio Value Needed is in today's dollars, so compare against the future value in today's dollars.
+future_value_today = future_portfolio_value / (1 + expected_inflation_rate / 100) ** years_to_retirement
 
-portfolio_gap = future_portfolio_value - portfolio_value_needed
+portfolio_gap = future_value_today - portfolio_value_needed
 contributions = current_portfolio_value + monthly_contribution * years_to_retirement * 12
 interest = future_portfolio_value - contributions
 
@@ -93,6 +96,10 @@ col1, col2, col3 = st.columns(3)
 col1.metric("Future Portfolio Value", f"${future_portfolio_value:,.0f}")
 col2.metric("Portfolio Value Needed", f"${portfolio_value_needed:,.0f}")
 col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
+st.caption(
+    f"Gap compares today's dollars: future value deflated by {expected_inflation_rate:.1f}% "
+    f"inflation over {years_to_retirement} years = ${future_value_today:,.0f}."
+)
 
 st.subheader("Charts")
 chart_col1, chart_col2 = st.columns(2)
@@ -136,4 +143,31 @@ schedule_df = pd.DataFrame(schedule)
 for column in ["Starting Balance", "Contribution", "Interest", "Ending Value"]:
     schedule_df[column] = schedule_df[column].map(lambda x: f"${x:,.2f}")
 st.dataframe(schedule_df, hide_index=True)
+
+# Retirement phase, yearly. Figures are in today's dollars, so the starting balance is the
+# future portfolio value deflated back to today. Withdrawals happen at each year end, which
+# matches the Portfolio Value Needed formula, so the final balance equals the leftover target.
+st.subheader("Yearly Retirement Schedule")
+retirement_start = future_value_today
+retirement_schedule = []
+retirement_balance = retirement_start
+for year in range(1, years_in_retirement + 1):
+    start_balance = retirement_balance
+    interest_earned = start_balance * real_retirement_return
+    withdrawal = min(retirement_income_annually, max(start_balance + interest_earned, 0))
+    end_balance = max(start_balance + interest_earned - withdrawal, 0)
+    retirement_schedule.append(
+        {
+            "Year": year,
+            "Starting Balance": start_balance,
+            "Withdrawal": withdrawal,
+            "Interest": interest_earned,
+            "Ending Value": end_balance,
+        }
+    )
+    retirement_balance = end_balance
+retirement_df = pd.DataFrame(retirement_schedule)
+for column in ["Starting Balance", "Withdrawal", "Interest", "Ending Value"]:
+    retirement_df[column] = retirement_df[column].map(lambda x: f"${x:,.2f}")
+st.dataframe(retirement_df, hide_index=True)
 
