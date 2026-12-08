@@ -28,8 +28,8 @@ expected_inflation_rate = st.sidebar.slider(
     "Expected Inflation Rate (%)", min_value=0.0, max_value=10.0, value=1.0, step=0.1
 )
 retirement_income_annually = money_slider("Expected Annual Retirement Income", 500_000, 5_000, 0)
-retirement_withdrawal_rate = st.sidebar.slider(
-    "Retirement Withdrawal Rate (%)", min_value=0.0, max_value=20.0, value=4.0, step=0.1
+expected_retirement_return = st.sidebar.slider(
+    "Expected Retirement Return (%)", min_value=0.0, max_value=20.0, value=8.0, step=0.1
 )
 years_in_retirement = st.sidebar.slider("Years in Retirement", min_value=0, max_value=50, value=20)
 
@@ -39,11 +39,17 @@ if years_to_retirement <= 0:
     st.stop()
 
 monthly_factor = (1 + expected_annual_return / 100 / 365) ** (365 / 12)
-portfolio_value_needed = (
-    retirement_income_annually / (retirement_withdrawal_rate / 100)
-    if retirement_withdrawal_rate > 0
-    else float("inf")
-)
+# Present value of annual retirement income over the retirement years, discounted at the
+# real (inflation-adjusted) retirement return.
+real_retirement_return = (1 + expected_retirement_return / 100) / (1 + expected_inflation_rate / 100) - 1
+if real_retirement_return == 0:
+    portfolio_value_needed = retirement_income_annually * years_in_retirement
+else:
+    portfolio_value_needed = (
+        retirement_income_annually
+        * (1 - (1 + real_retirement_return) ** -years_in_retirement)
+        / real_retirement_return
+    )
 
 # Accumulation phase: growth each month, then this month's contribution.
 # Each row of the schedule feeds both the line chart and the table.
