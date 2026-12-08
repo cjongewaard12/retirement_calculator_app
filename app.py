@@ -41,19 +41,20 @@ if years_to_retirement <= 0:
 
 daily_return_rate = (1 + expected_annual_return / 100) ** (1 / 365) - 1
 monthly_factor = (1 + daily_return_rate) ** (365 / 12)
-# Present value of annual retirement income over the retirement years, plus the leftover
-# balance at the end of retirement, both discounted at the real retirement return.
-real_retirement_return = (1 + expected_retirement_return / 100) / (1 + expected_inflation_rate / 100) - 1
-if real_retirement_return == 0:
-    income_pv = retirement_income_annually * years_in_retirement
-    leftover_pv = leftover_balance
+# Present value at retirement of withdrawals that start at the annual retirement income and rise
+# with inflation each year, plus the leftover balance at the end of retirement. Both are
+# discounted at the nominal retirement return.
+retirement_growth_ratio = (1 + expected_inflation_rate / 100) / (1 + expected_retirement_return / 100)
+if expected_retirement_return == expected_inflation_rate:
+    income_pv = retirement_income_annually * years_in_retirement / (1 + expected_retirement_return / 100)
 else:
     income_pv = (
         retirement_income_annually
-        * (1 - (1 + real_retirement_return) ** -years_in_retirement)
-        / real_retirement_return
+        * (1 - retirement_growth_ratio ** years_in_retirement)
+        / (expected_retirement_return - expected_inflation_rate)
+        * 100
     )
-    leftover_pv = leftover_balance * (1 + real_retirement_return) ** -years_in_retirement
+leftover_pv = leftover_balance / (1 + expected_retirement_return / 100) ** years_in_retirement
 portfolio_value_needed = income_pv + leftover_pv
 
 # Accumulation phase: growth each month, then this month's contribution.
@@ -75,9 +76,7 @@ for month in range(1, years_to_retirement * 12 + 1):
     )
     portfolio_values.append(end_balance)
 future_portfolio_value = portfolio_values[-1]
-portfolio_value_needed_nominal = portfolio_value_needed * (1 + expected_inflation_rate / 100) ** years_to_retirement
-
-portfolio_gap = future_portfolio_value - portfolio_value_needed_nominal
+portfolio_gap = future_portfolio_value - portfolio_value_needed
 contributions = current_portfolio_value + monthly_contribution * years_to_retirement * 12
 interest = future_portfolio_value - contributions
 
@@ -93,11 +92,11 @@ else:
 
 col1, col2, col3 = st.columns(3)
 col1.metric("Future Portfolio Value", f"${future_portfolio_value:,.0f}")
-col2.metric("Portfolio Value Needed", f"${portfolio_value_needed_nominal:,.0f}")
+col2.metric("Portfolio Value Needed", f"${portfolio_value_needed:,.0f}")
 col3.metric("Portfolio Gap", f"${portfolio_gap:,.0f}")
 st.caption(
-    f"All figures are nominal dollars at retirement. Retirement income is entered in today's dollars "
-    f"and grows with {expected_inflation_rate:.1f}% inflation."
+    f"All figures are nominal dollars. Retirement withdrawals start at the annual retirement income "
+    f"and rise {expected_inflation_rate:.1f}% each year for inflation."
 )
 
 st.subheader("Charts")
@@ -153,7 +152,7 @@ for year in range(1, years_in_retirement + 1):
     start_balance = retirement_balance
     interest_earned = start_balance * expected_retirement_return / 100
     withdrawal = min(
-        retirement_income_annually * (1 + expected_inflation_rate / 100) ** (years_to_retirement + year),
+        retirement_income_annually * (1 + expected_inflation_rate / 100) ** (year - 1),
         max(start_balance + interest_earned, 0),
     )
     end_balance = max(start_balance + interest_earned - withdrawal, 0)
